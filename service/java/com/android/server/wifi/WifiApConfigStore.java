@@ -24,6 +24,7 @@ import android.net.util.MacAddressUtils;
 import android.net.wifi.SoftApConfiguration;
 import android.os.Handler;
 import android.os.Process;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.Log;
 
@@ -273,8 +274,7 @@ public class WifiApConfigStore {
     private SoftApConfiguration getDefaultApConfiguration() {
         SoftApConfiguration.Builder configBuilder = new SoftApConfiguration.Builder();
         configBuilder.setBand(SoftApConfiguration.BAND_2GHZ);
-        configBuilder.setSsid(mContext.getResources().getString(
-                R.string.wifi_tether_configure_ssid_default) + "_" + getRandomIntForDefaultSsid());
+        configBuilder.setSsid(getDefaultSsid());
         if (ApConfigUtil.isWpa3SaeSupported(mContext)) {
             configBuilder.setPassphrase(generatePassword(),
                     SoftApConfiguration.SECURITY_TYPE_WPA3_SAE_TRANSITION);
@@ -283,6 +283,24 @@ public class WifiApConfigStore {
                     SoftApConfiguration.SECURITY_TYPE_WPA2_PSK);
         }
         return configBuilder.build();
+    }
+
+    /**
+     * The default hotspot name is the device name (Settings > About > Device name), as Settings
+     * also renames the hotspot when the device is renamed. Fall back to the overlayable
+     * "<wifi_tether_configure_ssid_default>_<random number>" if there is no usable device name.
+     */
+    private String getDefaultSsid() {
+        String deviceName = Settings.Global.getString(mContext.getContentResolver(),
+                Settings.Global.DEVICE_NAME);
+        if (!TextUtils.isEmpty(deviceName)) {
+            int len = deviceName.getBytes(StandardCharsets.UTF_8).length;
+            if (len >= SSID_MIN_LEN && len <= SSID_MAX_LEN) {
+                return deviceName;
+            }
+        }
+        return mContext.getResources().getString(R.string.wifi_tether_configure_ssid_default)
+                + "_" + getRandomIntForDefaultSsid();
     }
 
     private static int getRandomIntForDefaultSsid() {
